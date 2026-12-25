@@ -1,58 +1,49 @@
-# Follow the Layers 7 · Guided CT tracing
+# Follow the Layers 8 · Local tracing studio
 
-Pick points on one papyrus winding in a local browser, trace the sheet through a small CT crop and export candidate surfaces for inspection. This research preview estimates depth from nearby layers and checks local CT signal. It can miss a sheet or follow the wrong one. It does not transcribe ink.
+Place guide points on a CT section, compare traces at the same location and export separate candidate surfaces. The studio runs locally. V7 is the default trace, V8 is experimental and V6 provides a baseline. The tool does not modify a live volume or identify text.
 
-For the older reversible edit viewer, use the [Version 6 instructions](VERSION6.md). The two tools use different guide coordinates.
+## Start on Linux
 
-## Try Field G
-
-Start in the repository root on Linux with Python 3.12 and g++ with C++17. Keep this shell open. The first test is offline after installation.
+Use Python 3.12, g++ with C++17 and a desktop browser. Review the [PHerc. 139 notice](https://scrollprize.org/data_browser/PHerc0139) and [archive terms](https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/LICENSE.txt) before downloading. From the repository root run the following in one shell. The demo retrieves PHerc. 139 CT and surface predictions. The first launch also compiles a local extractor.
 
 ~~~bash
 export SRC="$PWD"
-export PYTHONPATH="$SRC/Consensus:$SRC/Guard:$SRC/Roll:$SRC/Stack"
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 cd "$(mktemp -d)"
-echo "$PWD"
 python -m venv env
 source env/bin/activate
 python -m pip install -r "$SRC/Stack/requirements.txt"
-python "$SRC/Consensus/test_local.py"
+export ROLL_CACHE="$PWD/cache" STACK_CACHE="$PWD/cache" STACK_EXTRA="$PWD/cache"
+python "$SRC/Studio/studio.py" --demo
 ~~~
 
-Review the [PHerc. 139 notices](https://scrollprize.org/data_browser/PHerc0139) and [archive terms](https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/LICENSE.txt) first. The next command downloads CT and prediction blocks for a single-source experiment.
+Open the printed loopback address on the same computer. Start near the dashed line. Click a visible sheet, then follow that winding across several rows. Try nine well-spaced points. Suggested positions still need your judgment about which depth to mark. Skip ambiguous locations. A click in the same grid cell replaces the earlier point.
+
+Toggle traces and click the projections to inspect disagreement against CT. Export to a ZIP and check page 7 of each 13-page axial stack with its valid mask. Missing surfaces have no supported export. Verify the native XYZ frame and continuity before merging. Keep downloaded data, imagery and derived surfaces private. Stop with Ctrl+C.
+
+To open an existing [V7 prepared crop](VERSION7.md) containing input.npz, substitute this command with your own folder path.
 
 ~~~bash
-export STACK_CACHE="$PWD/cache" STACK_EXTRA="$PWD/cache" ROLL_CACHE="$PWD/cache"
-python "$SRC/Consensus/layers.py" prepare --demo G_run
-echo "$PWD/G_run/Pick.html"
+python "$SRC/Studio/studio.py" --input /path/to/G_run
 ~~~
 
-Open the printed file in your browser. Move through the rows and mark one winding at several well-separated positions. Aim for a 3 × 3 pattern across rows and columns. Click **Save guides**. Move guides07.json from Downloads into the working directory containing G_run.
+## Why V7 remains the default
 
-~~~bash
-python "$SRC/Consensus/layers.py" trace G_run guides07.json my_trace
-~~~
+Internal comparisons used the same forest candidates, up to nine simulated guides per winding and a common export rule. All possible guide positions were excluded. Hits fall within five working depth voxels of a published surface. Major deviations exceed eight. Missing estimates earn no hits.
 
-Inspect record.json for warnings. Compare trace.tifxyz with v6.tifxyz and repair.tifxyz. Check page 7 of each 13-page depth stack with its valid mask. Verify continuity against the source CT before accepting a surface. [Custom inputs and output formats](Consensus/README.md) · [Report a test](TESTING.md)
+| Test | Method | Covered | Hits | Major deviations |
+|---|---|---:|---:|---:|
+| 20 PHerc. 139 fields | V7 | 95,199 | 92,697 | 619 |
+| 20 PHerc. 139 fields | V8 | 94,998 | 92,861 | 448 |
+| 23 sites on six other papyri | V7 | 17,154 | 15,281 | 1,371 |
+| 23 sites on six other papyri | V8 | 16,927 | 14,942 | 1,347 |
 
-## What changed in the evaluation?
+On PHerc. 139, V8 gained 164 hits across 99,937 eligible positions. Major deviations on shared coverage fell from 457 to 435. On the other papyri V8 lost 339 hits across 17,697 eligible positions and shared-coverage major deviations rose from 1,172 to 1,198. Always inspect missing coverage alongside disagreements.
 
-The paired research experiment used local ScrollFiesta and Follow the Layers candidates with the same sparse, mesh-derived guides. The public Field G demo runs the local forest alone. Manual guide choices will give different results. The V6 combined baseline below includes experimental gap filling beyond the standalone V6 reviewer.
+Published meshes informed site selection, guides and evaluation. Positions are spatially correlated. These results cannot establish independent user performance or new readable text. This preview contains the studio and local tracing methods. The long-strip research, benchmark data and scan viewers are separate.
 
-| Region and method | Covered | Within 5 voxels | Over 8 voxels |
-|---|---:|---:|---:|
-| G, development, V6 combined | 6,463 | 4,897 | 944 |
-| G, development, V7 combined | 6,021 | 5,739 | 75 |
-| I–M, V6 combined | 18,133 | 17,244 | 290 |
-| I–M, V7 forest only | 18,979 | 18,567 | 114 |
-| I–M, V7 ScrollFiesta only | 19,142 | 18,804 | 71 |
-| I–M, V7 combined | 19,099 | 18,741 | 71 |
+## Feedback and credits
 
-Counts follow export masking. Uncovered positions contribute neither hits nor major deviations. Field G lost coverage. On five additional fields I–M, 20,075 positions were scored after excluding guide sites. On the 17,674 covered by both combined methods, major deviations fell from 235 to 38. ScrollFiesta alone with V7 processing had more hits than the combination. In M one winding gained 22 major deviations. A smooth wrong trace can survive the checks.
+[Report a test](TESTING.md) with the guide count, time spent, skipped suggestions and edits you would reverse. Avoid restricted attachments. Earlier workflows remain available for [V7 tracing](VERSION7.md) and [V6 repair](VERSION6.md).
 
-These are correlated samples from one scan. The published surfaces informed crop selection, guides and evaluation. The figures do not establish physical sheet identity, legibility, independent user validation or superiority over a complete external pipeline. This preview includes the tracing tools. The full research harness, benchmark panels and private inputs are separate.
-
-## Credits
-
-Developed with OpenAI ChatGPT under human direction. [MIT](LICENSE) covers project code. Scans, models and third-party software retain their own terms. Credit Biblioteca Nazionale di Napoli, Vesuvius Challenge, scanning, prediction, tracing and mesh teams, M7 contributors, Ben Kyles and ScrollFiesta contributors. Keep restricted data out of public issues.
+Software, research and documentation developed with OpenAI ChatGPT under human direction. [MIT](LICENSE) covers project code. Other data and software retain their own terms. Credit Biblioteca Nazionale di Napoli, collection custodians, Vesuvius Challenge, acquisition, mesh, prediction and annotation teams, M7 contributors, Ben Kyles and ScrollFiesta contributors.
