@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trace one winding</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#163539;font:15px/1.46 system-ui}
+main{margin:28px auto;padding:0 3vw;max-width:1120px}
+header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:12px 0 18px;border-top:2px solid;justify-content:space-between}
+small{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#913b22}h1{font:38px Georgia;margin:4px 0 0}h2{font:24px Georgia;margin:10px 0}p{margin:8px 0 14px}
+.layout{display:grid;grid-template-columns:minmax(300px,1.5fr) minmax(260px,1fr);gap:24px}
+input{accent-color:#185857;min-width:72px}input[type=range]{flex:1}canvas{display:block;background:#13232b;width:100%;aspect-ratio:1;cursor:crosshair}
+button,select{font:600 14px system-ui;color:inherit;padding:9px 14px;background:transparent;border:1px solid #a2aca9;border-radius:7px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}.main{background:#155955;color:white;border-color:#155955}
+.card{background:#e3ebe6;padding:14px;margin:14px 0}.bar{margin:9px 0}.mono,code{font:13px/1.54 ui-monospace,monospace;overflow-wrap:anywhere}
+#marks{max-height:160px;overflow:auto}#marks button{width:100%;border:0;text-align:left;padding:5px 4px;border-bottom:1px solid #bbc9bf;border-radius:0}
+#marks button:hover{background:#dce9e3}.key{padding:8px 12px;background:#0e2028;color:white}.key span{white-space:nowrap;margin-right:12px}.s{color:#70eedf}.f{color:#ffac79}.g{color:#fff386}
+@media(max-width:700px){.layout{grid-template-columns:1fr;gap:10px}h1{font-size:31px}main{margin:12px auto}}
+</style><main>
+<header><div><small>Follow the Layers / 06</small><h1>Trace one winding</h1></div><strong id="site"></strong></header>
+<div class="layout"><section>
+<div class="bar"><button id="prev" aria-label="Previous row">‹</button><input id="row" type="range" min="0" max="31" value="16" aria-label="Slice"><button id="next" aria-label="Next row">›</button><strong id="slice"></strong></div>
+<canvas id="ct" width="768" height="768" aria-label="CT slice with candidate depths"></canvas>
+<div class="key"><span class="s">● ScrollFiesta</span><span class="f">● FTL</span><span class="g">＋ Your guides</span></div>
+<p id="coords" class="mono"></p>
+<div class="bar"><label for="contrast">Contrast</label><input id="contrast" type="range" min="50" max="280" step="5" value="115"><select id="mode" aria-label="Visible sources"><option>Both</option><option>ScrollFiesta</option><option>FTL</option><option>CT only</option></select></div>
+</section>
+<section>
+<div class="card"><small>Guide placement</small>
+<p id="axes"></p>Click a visible sheet to add a guide. Move through several rows, staying on that same sheet. Transverse positions snap to the grid. A new click at an existing position replaces it. Colored dots show candidate surfaces from the two meshers.</div>
+<div class="bar"><h2 id="count"></h2><button id="undo">Undo</button><button id="clear">Clear</button></div>
+<div id="marks"></div>
+<div class="bar"><button class="main" id="save">Save guides</button></div>
+<p>Save the JSON in your project root and run the command there. The proposed surface and 13 CT layers will appear in a new directory if valid positions remain. Use a fresh destination for each run.</p>
+<div class="card"><code id="cmd"></code></div>
+<p>These are level-2 world coordinates in X, Y, Z order. No released reference depths appear here. Keep scan data and this generated page private.</p>
+</section></div>
+</main><script>
+const pack=__DATA__;
+const $=id=>document.getElementById(id),bytes=name=>Uint8Array.from(atob(pack[name]),c=>c.charCodeAt(0));
+const pix=bytes("volume"),s=new Float32Array(bytes("sf").buffer),f=new Float32Array(bytes("ftl").buffer),axis=i=>"XYZ"[pack.order[i]];
+const canvas=$("ct"),ctx=canvas.getContext("2d"),off=document.createElement("canvas");
+off.width=off.height=128;
+const draw=off.getContext("2d"),img=draw.createImageData(128,128);
+let marks=[],historyStack=[];
+$("site").textContent="PHerc.139 · "+pack.site;
+$("axes").textContent=axis(1)+" increases to the right. "+axis(2)+" increases down the image. Rows advance along "+axis(0)+".";
+const file="guides"+pack.key+".json";
+$("cmd").textContent="python Source/Competitor/manual.py Private/Competitor/sheets"+pack.key+".npz "+file+" Trace"+pack.key+" --ct Private/Competitor/panel"+pack.key+".npz";
+function project(point){
+ const [r,c,d]=point,v=pack.origin.slice(),vals=[4*r+2,4*c+2,d];pack.order.forEach((a,i)=>{v[a]+=vals[i]});return v;
+}
+function spot(e){
+ const b=canvas.getBoundingClientRect(),u=(e.clientX-b.left)*128/b.width-.5,d=(e.clientY-b.top)*128/b.height-.5;
+ return [+ $("row").value,Math.max(0,Math.min(31,Math.round((u-2)/4))),Math.max(0,Math.min(127,Math.round(d*4)/4))];
+}
+function paint(){
+ const r=+$("row").value,k=+$("contrast").value/100,m=$("mode").selectedIndex;
+ $("slice").textContent=axis(0)+" "+(pack.origin[2]+4*r+2);
+ $("prev").disabled=r===0;$("next").disabled=r===31;
+ for(let i=0;i<16384;i++){
+  const q=(pix[16384*r+i]-110)*k+110;
+  img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=q;img.data[i*4+3]=255;
+ }
+ draw.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,0,0,768,768);
+ function dots(a,color,bias){
+  ctx.fillStyle=color;
+  for(let j=0;j<a.length;j+=1024)for(let c=0;c<32;c++){
+   const d=a[j+r*32+c];if(!Number.isFinite(d))continue;
+   ctx.beginPath();ctx.arc(6*(4*c+2.5)+(m===0?bias:0),6*(d+.5),2.65,0,Math.PI*2);ctx.fill();
+  }
+ }
+ if(m===0||m===1)dots(s,"#70eedf",-3);
+ if(m===0||m===2)dots(f,"#ffac79",3);
+ for(const [rr,c,d] of marks)if(rr===r){
+  const x=(4*c+2.5)*6,y=(d+.5)*6;
+  ctx.fillStyle="#fff386";ctx.fillRect(x-9,y-1.8,18,3.6);ctx.fillRect(x-1.8,y-9,3.6,18);
+ }
+}
+function list(){
+ $("count").textContent=marks.length+(marks.length===1?" guide":" guides");
+ $("undo").disabled=!historyStack.length;$("save").disabled=$("clear").disabled=!marks.length;
+ $("marks").replaceChildren();
+ for(const p of marks){const b=document.createElement("button");b.textContent=project(p).join("   ");b.onclick=()=>{$("row").value=p[0];paint()};$("marks").appendChild(b)}
+ paint();
+}
+function remember(){historyStack.push(marks.slice());if(historyStack.length>150)historyStack.shift()}
+canvas.onclick=e=>{
+ const p=spot(e),i=marks.findIndex(a=>a[0]===p[0]&&a[1]===p[1]);
+ if(i<0&&marks.length>=128)return;remember();if(i<0)marks.push(p);else marks[i]=p;list();
+};
+canvas.onpointermove=e=>$("coords").textContent="X, Y, Z    "+project(spot(e)).join(", ");
+$("row").oninput=$("contrast").oninput=$("mode").onchange=paint;
+$("prev").onclick=()=>{$("row").stepDown();paint()};$("next").onclick=()=>{$("row").stepUp();paint()};
+$("undo").onclick=()=>{if(historyStack.length)marks=historyStack.pop();list()};
+$("clear").onclick=()=>{remember();marks=[];list()};
+$("save").onclick=()=>{
+ const a=document.createElement("a"),blob=new Blob([JSON.stringify(marks.map(project),null,2)],{type:"application/json"});
+ a.href=URL.createObjectURL(blob);a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+list();
+</script></html>
