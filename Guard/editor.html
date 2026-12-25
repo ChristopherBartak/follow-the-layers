@@ -1,0 +1,52 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Follow the Layers · Review</title>
+<style>*{box-sizing:border-box}body{max-width:1110px;margin:auto;padding:25px;color:#193639;background:#f6f5ef;font:15px/1.45 system-ui}header{padding-top:12px;border-top:2px solid;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}h1{font:38px Georgia;margin:2px 0 12px}small{color:#963920;text-transform:uppercase;font-weight:bold;letter-spacing:.7px}.grid{display:grid;grid-template-columns:minmax(200px,1fr) minmax(260px,1.25fr);gap:22px;align-items:start}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:9px 0}button,select{font:600 14px system-ui;padding:10px;border:1px solid #98aaa8;border-radius:6px;cursor:pointer;background:transparent;color:inherit;max-width:100%}button:hover{border-color:#e88755}.main{background:#135556;color:white}canvas{width:100%;display:block;background:#122229;image-rendering:pixelated;border-radius:4px}#map{cursor:crosshair}article{padding:14px;background:#e3ebe6;margin:14px 0}input{flex:1;accent-color:#12595a}code{overflow-wrap:anywhere}footer{border-top:1px solid #acbdb4;padding-top:15px;margin-top:20px;font-size:13px}@media(max-width:640px){.grid{grid-template-columns:1fr}body{padding:14px}}</style>
+<header><div><small>Follow the Layers / 06</small><h1>Review proposed edits</h1></div><button id=save class=main>Save decisions</button></header>
+<p id=summary></p>
+<div class=grid><section><b>Depth field</b><p>Click a highlighted region to select it. Teal marks accepted edits, orange marks rejected edits and white marks the selection.</p><canvas id=map></canvas><div class=row>Row <input id=row aria-label="Row" type=range min=0><b id=rn></b></div></section>
+<section><div class=row><button id=prev>‹</button><select aria-label="Edit" id=edits></select><button id=next>›</button></div><article id=stats></article>
+<div class=row><button id=toggle class=main></button><button id=reset>Restore automatic</button><button id=none>Reject all</button></div>
+<p id=legend></p><canvas id=section width=860 height=400></canvas><p id=where></p></section></div>
+<footer>Saving writes a local JSON file. The original surface stays unchanged. Run <code>python operate.py --review FOLDER --decisions decisions.json --out NEW_FOLDER</code> to export a new tifxyz surface. This review does not verify sheet identity.</footer>
+<script>
+const d=/*DATA*/,$=id=>document.getElementById(id),un=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),[H,W]=d.shape,old=new Float32Array(un(d.before).buffer),alt=new Float32Array(un(d.proposal).buffer),label=new Int32Array(un(d.labels).buffer),ct=d.ct?un(d.ct):null;
+const zones=d.zones.sort((a,b)=>b.n-a.n),by=new Map(zones.map(x=>[x.id,x])),sel=new Set;
+let lo=Infinity,hi=-Infinity;
+for(let v of [...old,...alt])if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+const map=$('map'),cut=$('section'),ed=$('edits'),bar=$('row');
+map.width=W;map.height=H;bar.max=H-1;bar.value=Math.floor(H/2);
+for(let z of zones)ed.add(new Option('Edit '+z.id+' · '+z.n+' points',z.id));
+for(let id of ['prev','next','toggle','edits'])$(id).disabled=!zones.length;
+function show(){
+ let zone=by.get(+ed.value),r=+bar.value;
+ $('rn').textContent=r;$('summary').textContent=sel.size+' of '+zones.length+' regions accepted · '+zones.filter(t=>sel.has(t.id)).reduce((a,t)=>a+t.n,0)+' points changed';
+ $('stats').textContent=zone?'Edit '+zone.id+' · Automatic decision '+(zone.auto?'accept':'reject')+'. Jumps above eight voxels '+zone.j.join(' → ')+'. Local slope penalty '+zone.cost.join(' → ')+'.':'No proposed edit on this surface.';
+ $('toggle').textContent=zone&&sel.has(zone.id)?'Reject this edit':'Accept this edit';
+ let ctx=map.getContext('2d'),im=ctx.createImageData(W,H);
+ for(let i=0;i<old.length;i++){
+  const l=label[i],v=sel.has(l)?alt[i]:old[i],g=Math.round(48+149*(v-lo)/Math.max(1,hi-lo));
+  im.data.set([...(!Number.isFinite(v)?[14,30,37]:l===zone?.id?[255,255,255]:l?sel.has(l)?[24,210,166]:[247,126,54]:[g,g,g]),255],i*4)
+ }
+ ctx.putImageData(im,0,0);ctx.fillStyle='#ffde6699';ctx.fillRect(0,r,W,1);
+ let g=cut.getContext('2d'),low=Math.max(0,lo-8),high=hi+8;
+ let vals=old.slice(r*W,(r+1)*W).filter(Number.isFinite);
+ if(vals.length){low=Math.max(0,Math.min(...vals)-30);high=Math.max(...vals)+30}
+ g.fillStyle='#122229';g.fillRect(0,0,860,400);
+ if(ct){let bg=g.createImageData(860,400);for(let j=0;j<400;j++)for(let x=0;x<860;x++){
+   const v=Math.round(low+(high-low)*j/400),t=v<d.D?ct[(r*W+Math.floor(x*W/860))*d.D+v]:0;bg.data.set([t,t,t,255],(j*860+x)*4)
+ }g.putImageData(bg,0,0)}
+ for(let k of [0,1,2]){g.strokeStyle=['#ff925c','#f0e386','#33eac6'][k];g.lineWidth=[6,3,2][k];g.beginPath();let prev=NaN;
+ for(let j=0;j<W;j++){let i=r*W+j,v=k===0?old[i]:k===1?alt[i]:sel.has(label[i])?alt[i]:old[i];
+ if(Number.isFinite(v)){let x=(j+.5)/W*860,y=(v-low)/(high-low)*400;if(isFinite(prev)&&Math.abs(prev-v)<=8)g.lineTo(x,y);else g.moveTo(x,y)}prev=v}g.stroke()}
+ $('legend').textContent=(ct?'CT cross-section':'Depth profile · no CT supplied')+' / Original in orange, proposal in gold, current selection in teal.';
+ $('where').textContent='Native Z '+((d.origin[2]+r*d.pitch)*d.scale)+' · depth axis '+(d.axis?'Y':'X')+'. Lines break at missing values or jumps above eight voxels.'
+}
+function choose(){let z=by.get(+ed.value);if(z)bar.value=z.r;show()}
+$('reset').onclick=()=>{sel.clear();for(let z of zones)if(z.auto)sel.add(z.id);show()};
+$('none').onclick=()=>{sel.clear();show()};
+$('toggle').onclick=()=>{let k=+ed.value;sel.has(k)?sel.delete(k):sel.add(k);show()};
+$('prev').onclick=()=>{ed.selectedIndex=(ed.selectedIndex-1+zones.length)%zones.length;choose()};
+$('next').onclick=()=>{ed.selectedIndex=(ed.selectedIndex+1)%zones.length;choose()};
+ed.onchange=choose;bar.oninput=show;map.onclick=e=>{let b=map.getBoundingClientRect(),r=Math.floor(H*(e.clientY-b.y)/b.height),j=Math.floor(W*(e.clientX-b.x)/b.width),l=label[r*W+j];if(l)ed.value=l;bar.value=r;show()};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({token:d.token,accept:[...sel].sort((a,b)=>a-b)})],{type:'application/json'}));a.download='decisions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('reset').click();choose()
+</script></html>
