@@ -1,0 +1,2 @@
+-r ../Concord/requirements.txt
+numcodecs==0.18.0

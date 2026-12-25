@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From the roll to the sheet • PHerc. 139</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:20px 26px;max-width:1480px;font:15px/1.45 system-ui;background:#101e22;color:#f5f2e7}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-top:2px solid #95dace;padding-top:14px}h1,h2{font:34px Georgia;margin:5px 0}h2{font-size:21px}
+small{color:#95dace;text-transform:uppercase;font-size:11px;letter-spacing:1.4px;font-weight:700}p,footer{color:#c0d2d2;margin:7px 0 12px}
+nav{justify-content:start;padding:12px 0;border-block:1px solid #3c5157;margin:10px 0 16px}button,select{font:600 14px system-ui;background:#1e353a;color:#f6f1e6;border-radius:5px;border:1px solid #476266;padding:9px 13px;cursor:pointer}
+button.on{background:#a2e7d6;color:#0a242b}button:focus-visible,button:hover{outline:2px solid #eac380}input{accent-color:#9cdacf;max-width:36vw;vertical-align:middle}
+section{display:grid;grid-template-columns:1fr 1fr;gap:22px}article{min-width:0}.view{position:relative;overflow:hidden;background:black;margin:12px 0 10px;border:1px solid #31474c}img,canvas{width:100%;display:block}canvas{position:absolute;inset:0;height:100%;pointer-events:none}.chips{display:flex;gap:10px;flex-wrap:wrap}.chips label{padding:5px 7px;border-radius:4px;background:#172d31}strong{color:#efcc90}
+output{display:inline-block;min-width:30px;font-variant-numeric:tabular-nums;color:#f2d39c}footer{border-top:1px solid #41575c;margin-top:17px;padding-top:14px;font-size:13px}
+@media(max-width:865px){section{grid-template-columns:1fr}body{padding:14px}h1{font-size:27px}}
+</style>
+<header><div><small>Vesuvius &nbsp; / &nbsp; PHerc. 139 &nbsp; / &nbsp; Field A</small><h1>From the roll to the sheet</h1></div><small>Private technical review &nbsp; • &nbsp; 04</small></header>
+<p>Choose a candidate sheet. Move the section to follow the curve through the original scan. Change the sampling depth to inspect texture above and below the surface.</p>
+<nav id="tabs"></nav>
+<section><article><div class="line"><h2>Unfolded CT</h2><label>Depth <input id="depth" type="range" min="0" max="12" value="6"><output id="depthval"></output></label></div>
+<div class="view"><img id="tex" alt="Measured CT intensities sampled from the unfolded surface"><canvas id="cut" width="1152" height="576"></canvas></div>
+<div class="line"><label><input type="checkbox" id="cross" checked> Section on surface</label><button id="center">Return to depth 0</button></div>
+<p id="stats"></p></article>
+<article><div class="line"><h2>Original XY section</h2><label>Z <input id="z" type="range" min="0" max="8" value="4"> <output id="zval"></output></label></div>
+<div class="view"><img id="scan" alt="Original CT at selected Z"><canvas id="overlay" width="1152" height="576"></canvas></div>
+<div class="chips"><label style="color:#61ffe3"><input type="checkbox" id="y" checked> New surface</label>
+<label style="color:#ffbb69"><input type="checkbox" id="base"> Ordered baseline</label>
+<label style="color:#ff85da"><input type="checkbox" id="ref"> Released mesh</label></div>
+<p id="match"></p><p>Each sampled section spans 11.05 × 5.53 mm. One depth step is 9.596 µm. The XY overlay marks the fitted surface at depth zero. A gap indicates missing geometry. The unfolded view uses a separate contrast stretch for each depth.</p>
+<p><strong>Look for continuity.</strong> Toggle the three paths to inspect disagreements. The local pattern can change with depth. Fiber-like texture alone cannot establish a correct sheet assignment or a reading.</p></article></section>
+<footer>Four largest automatic surface components by sampled area in a development crop. Winding IDs come from a single reference query at the center of each sheet. The displayed meshes include small interpolated gaps and an experimental depth correction. The archive contains quantitative tests on six additional regions and all 13 depth samples. Scan 20260102150214, Biblioteca Nazionale di Napoli and Vesuvius Challenge contributors. Keep this viewer private.</footer>
+<script>
+const data=/*DATA*/null,$=k=>document.getElementById(k);let i=0;
+function draw(id,x,y,width,color,clear){let g=$(id).getContext('2d');if(clear)g.clearRect(0,0,1152,576);g.beginPath();let prev=false;
+y.forEach((t,j)=>{if(t<0||x[j]<0){prev=false;return}if(prev&&Math.abs(t-y[j-1])<180)g.lineTo(x[j]/10,t/10);else g.moveTo(x[j]/10,t/10);prev=true});g.strokeStyle='#000a';g.lineWidth=width+2;g.stroke();g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+function refresh(){const d=data.pages[i],z=+$('z').value,k=+$('depth').value;
+$('tex').src=d.views[k];$('scan').src=data.ct[z];$('depthval').textContent=data.depths[k];$('zval').textContent=data.heights[z];
+draw('cut',d.mapx[z],$('cross').checked?d.mapy[z].map((v,j)=>d.y[z][j]<0?-1:v):[],2,'#61ffe3',true);
+['ref','base','y'].forEach((name,j)=>draw('overlay',d.y[z].map((_,j)=>40*j),$(name).checked?d[name][z]:[],2.4,['#ff85da','#ffbb69','#61ffe3'][j],j===0));
+$('stats').textContent='Candidate A'+d.idx+'  ·  '+d.stats.rendered_area_mm2.toFixed(1)+' mm² rendered. Mean absolute edge stretch fell from '+(100*d.stats.orthographic).toFixed(2)+'% to '+(100*d.stats.flattened).toFixed(2)+'% after flattening.';
+$('match').textContent=d.hit+'% of available reference locations across this region are within five depth voxels of the displayed surface, including misses in the denominator.';
+document.querySelectorAll('nav button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',String(k===i))})}
+data.pages.forEach((p,j)=>{let b=document.createElement('button');b.textContent='W0'+p.w;b.onclick=()=>{i=j;refresh()};$('tabs').appendChild(b)});
+document.querySelectorAll('input').forEach(e=>e.oninput=refresh);$('center').onclick=()=>{$('depth').value=6;refresh()};refresh();
+</script></html>

@@ -1,0 +1,7 @@
+numpy==2.3.5
+scipy==1.17.0
+pillow==13.0.0
+tifffile==2026.12.12
+zarr==3.5.0
+matplotlib==3.10.8
+scikit-learn==1.8.0
